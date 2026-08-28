@@ -4,28 +4,7 @@ const {
     allowedSpecialties
 } = require('../services/aiService');
 const supabase = require('../db/supabase');
-
-function clampPercentage(value) {
-    return Math.min(100, Math.max(0, value));
-}
-
-function calculateCopays(consultationPrice, baseCoveragePercentage) {
-    const safePrice = Number(consultationPrice) || 0;
-    const baseCoverage = clampPercentage(Number(baseCoveragePercentage) || 0);
-    const basicoCoverage = clampPercentage(baseCoverage - 20);
-    const estandarCoverage = baseCoverage;
-    const premiumCoverage = 100;
-
-    const copayBasico = safePrice * (1 - (basicoCoverage / 100));
-    const copayEstandar = safePrice * (1 - (estandarCoverage / 100));
-    const copayPremium = safePrice * (1 - (premiumCoverage / 100));
-
-    return {
-        basico: copayBasico.toFixed(2),
-        estandar: copayEstandar.toFixed(2),
-        premium: copayPremium.toFixed(2)
-    };
-}
+const { calculateCopays } = require('../services/copayCalculator');
 
 async function fetchCostsBySpecialty(specialty) {
     return supabase

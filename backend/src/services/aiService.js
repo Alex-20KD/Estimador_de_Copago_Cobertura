@@ -53,27 +53,15 @@ async function generateMedicalAssistantReply(userMessage) {
 
   const prompt = `${systemPrompt}\n\nMensaje del usuario: ${userMessage}`;
 
-  const preferredModels = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-pro-latest"];
-  let lastError;
-
-  for (const modelName of preferredModels) {
-    try {
-      const model = genAI.getGenerativeModel({
-        model: modelName,
-        generationConfig: {
-          temperature: 0,
-        },
-      });
-      const result = await model.generateContent(prompt);
-      const response = await result.response;
-      return response.text().trim();
-    } catch (e) {
-      lastError = e;
-    }
-  }
-
-  console.error("🔴 Fallo total de IA:", lastError?.message);
-  throw new Error("No se pudo obtener respuesta de Gemini");
+  // Se usa un identificador estable para que los resultados sean auditables.
+  const modelName = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = genAI.getGenerativeModel({
+    model: modelName,
+    generationConfig: { temperature: 0 },
+  });
+  const result = await model.generateContent(prompt);
+  const response = await result.response;
+  return response.text().trim();
 }
 
 module.exports = {

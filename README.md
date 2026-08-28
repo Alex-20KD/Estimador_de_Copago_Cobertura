@@ -16,14 +16,32 @@ VIACOPAGO es una plataforma full-stack creada para la **HackIAthon de Viamática
 
 ---
 
-## 🚨 Problema y solución
+## 🚨 Definición del problema
 
-| Problema | Solución con VIACOPAGO |
+### Contexto
+
+Cuando una persona presenta un síntoma, debe tomar dos decisiones iniciales: a qué especialidad acudir y cuánto podría pagar por la atención. Esta información suele estar distribuida entre cartillas médicas, planes de seguro y centros de salud; además, el usuario normalmente la busca usando lenguaje cotidiano, no términos clínicos. El resultado es un proceso lento, confuso y difícil de comparar antes de solicitar una cita.
+
+### Problema específico
+
+Los usuarios no disponen de una herramienta única que convierta la descripción de un síntoma en una orientación inicial de especialidad y en una estimación transparente de copago, basada en los costos y coberturas registrados para los centros médicos disponibles.
+
+### Impacto
+
+La falta de claridad puede provocar que el usuario posponga la búsqueda de atención, consulte una especialidad que no corresponde a su necesidad inicial o desconozca el costo aproximado que deberá asumir. VIACOPAGO no diagnostica ni sustituye a un profesional de la salud: reduce la incertidumbre administrativa y orienta al usuario para que pueda decidir su siguiente paso con mejor información.
+
+### Justificación técnica
+
+El problema requiere interpretar texto libre y convertirlo en una categoría controlada; una búsqueda tradicional por palabras clave no cubre bien expresiones como “me torcí el tobillo” o “me falta el aire”. Por ello, VIACOPAGO usa un modelo de lenguaje para clasificar la necesidad en una especialidad permitida. Después consulta datos estructurados en Supabase —centros, precios de consulta y porcentajes de cobertura— y aplica un cálculo determinista de copago. Esta combinación permite respuestas conversacionales, consistentes, auditables y conectadas con datos reales del sistema.
+
+### Alcance y solución
+
+| Necesidad detectada | Respuesta de VIACOPAGO |
 |---|---|
-| Incertidumbre sobre costos médicos | La IA estima copagos en tiempo real |
-| Dificultad para elegir especialidad | Analiza el síntoma y sugiere la atención correcta |
-| Comparación manual de opciones | Presenta hospitales/coberturas de forma clara |
-| Experiencia fragmentada | Unifica conversación, cálculo y resultados en una sola interfaz |
+| Incertidumbre sobre costos médicos | Calcula copagos a partir de precios y coberturas almacenados en Supabase. |
+| Dificultad para elegir especialidad | Interpreta el síntoma con IA y limita la respuesta a especialidades válidas. |
+| Comparación manual de opciones | Presenta el centro disponible y los valores para los planes Básico, Estándar y Premium. |
+| Información fragmentada | Integra conversación, consulta de datos y cálculo en una sola interfaz. |
 
 ---
 
@@ -65,6 +83,8 @@ VIACOPAGO combina **lenguaje natural + lógica determinística + consulta estruc
 ---
 
 ## 🏗️ Arquitectura del proyecto
+
+El flujo de integraciones y la responsabilidad de cada componente están documentados en [docs/arquitectura.md](./docs/arquitectura.md). El registro auditable del uso de IA está en [docs/registro-copiloto.md](./docs/registro-copiloto.md). La modalidad individual, los aportes y las evidencias de prompts están en [docs/aportes-y-prompts.md](./docs/aportes-y-prompts.md).
 
 El proyecto está organizado en una estructura limpia y escalable:
 
@@ -171,15 +191,13 @@ Esto ayuda a obtener resultados más consistentes, explicables y útiles para de
 
 ---
 
-## 👥 Autores
+## 👥 Autoría y alcance de esta entrega
 
-| Nombre | Rol |
-|---|---|
-| **Gonzalo Delgado** | Desarrollo Full-Stack |
-| **Jesus Montes** | Desarrollo Full-Stack |
-| **Oscar Mesa** | Desarrollo Full-Stack |
+El prototipo original fue realizado anteriormente como parte de una asignatura, con participación de Gonzalo Delgado, Jesus Montes y Oscar Mesa. Para esta entrega de **Fundamentos de Inteligencia Artificial – Summer Camp 2026**, el proyecto se retoma como trabajo individual y se refactoriza para cumplir el alcance actual.
 
-**Proyecto presentado para la HackIAthon Viamática 2026**.
+La persona que presenta esta versión es responsable de los cambios incorporados para esta convocatoria: integración y configuración de Gemini, conexión y validación de Supabase, unificación de la arquitectura, validaciones del backend y documentación técnica.
+
+Los autores del prototipo previo se mantienen como reconocimiento histórico; no forman parte del equipo de esta entrega. Por tanto, la presentación actual respeta el límite de un integrante establecido en la rúbrica.
 
 ---
 
