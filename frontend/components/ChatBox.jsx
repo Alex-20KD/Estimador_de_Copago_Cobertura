@@ -4,9 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import InputBar from "./InputBar";
 import MessageBubble from "./MessageBubble";
 
-const apiBaseUrl =
-  process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:4000";
-
 const starterMessages = [
   {
     role: "assistant",
@@ -102,7 +99,7 @@ export default function ChatBox() {
     setLoading(true);
 
     try {
-      const analyzeResponse = await fetch(`${apiBaseUrl}/analyze-symptom`, {
+      const analyzeResponse = await fetch("/api/analyze-symptom", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -7,7 +7,8 @@
     "start": "node src/server.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev --name init",
-    "db:seed": "node prisma/seed.js"
+    "db:seed": "node prisma/seed.js",
+    "db:verify": "node src/scripts/verifyDatabase.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
