@@ -1,6 +1,67 @@
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+const DEFAULT_TIMEOUT_MS = 15_000;
+const MAX_TIMEOUT_MS = 60_000;
+
+/**
+ * Error tipado del servicio de IA.
+ *
+ * El controlador usa `code` para distinguir configuración faltante, timeout,
+ * respuesta inválida o fallo del proveedor, y así devolver un estado HTTP
+ * claro en lugar de un 502 genérico.
+ */
+class AiServiceError extends Error {
+  constructor(message, code, options = {}) {
+    super(message, options);
+    this.name = "AiServiceError";
+    this.code = code;
+  }
+}
+
+let genAI = null;
+
+function getClient() {
+  const apiKey = process.env.GEMINI_API_KEY;
+
+  if (!apiKey) {
+    throw new AiServiceError(
+      "GEMINI_API_KEY no está configurada en backend/.env.",
+      "AI_NOT_CONFIGURED"
+    );
+  }
+
+  if (!genAI) {
+    genAI = new GoogleGenerativeAI(apiKey);
+  }
+
+  return genAI;
+}
+
+function resolveTimeoutMs() {
+  const configured = Number(process.env.GEMINI_TIMEOUT_MS);
+  if (!Number.isFinite(configured) || configured <= 0) {
+    return DEFAULT_TIMEOUT_MS;
+  }
+  return Math.min(configured, MAX_TIMEOUT_MS);
+}
+
+function withTimeout(promise, timeoutMs) {
+  let timer;
+
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      reject(
+        new AiServiceError(
+          "El servicio de IA excedió el tiempo de espera.",
+          "AI_TIMEOUT"
+        )
+      );
+    }, timeoutMs);
+  });
+
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 const allowedSpecialties = new Set([
   "medicina general",
   "cardiologia",
@@ -47,24 +108,65 @@ function normalizeSpecialty(value) {
 }
 
 async function generateMedicalAssistantReply(userMessage) {
-  if (!process.env.GEMINI_API_KEY) {
-    throw new Error("GEMINI_API_KEY is not set in .env");
+  if (typeof userMessage !== "string" || !userMessage.trim()) {
+    throw new AiServiceError(
+      "El mensaje del usuario está vacío.",
+      "AI_INVALID_INPUT"
+    );
   }
 
-  const prompt = `${systemPrompt}\n\nMensaje del usuario: ${userMessage}`;
+  const client = getClient();
+  const prompt = `${systemPrompt}\n\nMensaje del usuario: ${userMessage.trim()}`;
 
   // Se usa un identificador estable para que los resultados sean auditables.
   const modelName = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-  const model = genAI.getGenerativeModel({
+  const model = client.getGenerativeModel({
     model: modelName,
     generationConfig: { temperature: 0 },
   });
-  const result = await model.generateContent(prompt);
-  const response = await result.response;
-  return response.text().trim();
+
+  let result;
+  try {
+    result = await withTimeout(
+      model.generateContent(prompt),
+      resolveTimeoutMs()
+    );
+  } catch (error) {
+    if (error instanceof AiServiceError) {
+      throw error;
+    }
+
+    throw new AiServiceError(
+      "No se pudo consultar el servicio de IA.",
+      "AI_REQUEST_FAILED",
+      { cause: error }
+    );
+  }
+
+  let text;
+  try {
+    const response = await result.response;
+    text = response.text().trim();
+  } catch (error) {
+    throw new AiServiceError(
+      "No se pudo leer la respuesta del servicio de IA.",
+      "AI_INVALID_RESPONSE",
+      { cause: error }
+    );
+  }
+
+  if (!text) {
+    throw new AiServiceError(
+      "El servicio de IA devolvió una respuesta vacía.",
+      "AI_EMPTY_RESPONSE"
+    );
+  }
+
+  return text;
 }
 
 module.exports = {
+  AiServiceError,
   generateMedicalAssistantReply,
   normalizeSpecialty,
   allowedSpecialties,

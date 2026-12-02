@@ -18,7 +18,8 @@ async function main() {
     throw new Error("Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY en backend/.env");
   }
 
-  const supabase = require("../db/supabase");
+  const { getSupabaseClient } = require("../db/supabase");
+  const supabase = getSupabaseClient();
 
   const [facilities, plans, costs] = await Promise.all([
     fetchAll(supabase, "facilities", "id, name, address"),

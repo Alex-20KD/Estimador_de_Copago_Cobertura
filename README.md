@@ -20,7 +20,7 @@ VIACOPAGO es una aplicación full-stack que transforma una descripción en lengu
 
 El usuario describe su caso en el chat; el backend clasifica la necesidad con **Google Gemini**, valida que la especialidad pertenezca a una lista controlada, consulta costos y coberturas en **Supabase PostgreSQL** y aplica un cálculo determinista de copago. El frontend muestra la respuesta y compara los planes **Básico**, **Estándar** y **Premium**.
 
-> **Estado:** el frontend está desplegado en Vercel. El backend requiere sus variables de entorno (`GEMINI_API_KEY`, `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`) para que el endpoint de análisis funcione. Si la API alojada responde `502`, revisa la configuración y los logs del backend.
+> **Estado:** el frontend está desplegado en Vercel. El backend requiere sus variables de entorno (`GEMINI_API_KEY`, `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`) para que el endpoint de análisis funcione. Si la API alojada responde `502` o `503`, revisa la configuración y los logs del backend usando el `requestId` que devuelve la respuesta.
 
 ### ⚠️ Aviso médico
 
@@ -69,6 +69,7 @@ Backend Express (Node.js) — Render o servicio de Vercel
 - `frontend/lib/backendProxy.js` reenvía las solicitudes al backend usando `BACKEND_API_URL`.
 - Las claves `GEMINI_API_KEY` y `SUPABASE_SERVICE_ROLE_KEY` viven **solo** en `backend/.env`.
 - El frontend **no** necesita claves de Gemini ni de Supabase; solo necesita `BACKEND_API_URL`.
+- El backend restringe CORS con `ALLOWED_ORIGINS` (con fallback a orígenes locales), aplica rate limiting a `/analyze-symptom` y devuelve un `requestId` en cada respuesta para correlacionar los logs.
 - `vercel.json` permite desplegar frontend y backend juntos en Vercel. También puedes usar el modelo recomendado: frontend en Vercel, backend en Render y base de datos en Supabase.
 
 ### Inicio rápido
@@ -148,8 +149,12 @@ npm run dev
 | `PORT` | `4000` | No | Puerto de Express |
 | `GEMINI_API_KEY` | `tu_clave` | Sí | Solo backend |
 | `GEMINI_MODEL` | `gemini-2.5-flash` | No | Modelo de Gemini |
+| `GEMINI_TIMEOUT_MS` | `15000` | No | Timeout de las llamadas a Gemini |
 | `SUPABASE_URL` | `https://tu-proyecto.supabase.co` | Sí | URL del proyecto |
 | `SUPABASE_SERVICE_ROLE_KEY` | `tu_service_role_key` | Sí | **Secreto:** solo backend |
+| `ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | No | CORS; si se omite usa orígenes locales |
+| `RATE_LIMIT_WINDOW_MS` | `60000` | No | Ventana del rate limiting |
+| `RATE_LIMIT_MAX_REQUESTS` | `20` | No | Máximo de solicitudes por IP y ventana |
 
 #### Frontend (`frontend/.env`)
 
@@ -157,7 +162,7 @@ npm run dev
 |---|---|---|---|
 | `BACKEND_API_URL` | `http://localhost:4000` | Sí | URL interna del backend; no es un secreto |
 
-> **Seguridad:** la `service_role` de Supabase omite RLS. Mantenla exclusivamente en el backend y rótala si alguna vez se expone. Para producción, restringe CORS al dominio del frontend y añade rate limiting y cabeceras de seguridad.
+> **Seguridad:** la `service_role` de Supabase omite RLS. Mantenla exclusivamente en el backend y rótala si alguna vez se expone. CORS ya se restringe con `ALLOWED_ORIGINS`, el rate limiting de `/analyze-symptom` está activo y los logs incluyen `requestId`. Si despliegas varias instancias, usa un almacén compartido (por ejemplo Redis) para que el límite sea global.
 
 ### Endpoints
 
@@ -236,7 +241,7 @@ El repositorio incluye `vercel.json` con `experimentalServices` para frontend y 
 - **No hay autenticación** ni gestión de usuarios; es una demo orientativa.
 - El endpoint `/estimate-copay` usa datos mock y es heredado; el flujo principal es `/analyze-symptom`.
 - El esquema de Prisma no se usa en el flujo activo; la fuente de verdad es `supabase/schema.sql`.
-- Para producción: restringir CORS, añadir rate limiting, validación de entrada, cabeceras de seguridad, logs estructurados y un aviso médico visible.
+- CORS restringido por `ALLOWED_ORIGINS`, rate limiting en `/analyze-symptom`, validación de entrada, timeout de Gemini y logs estructurados con `requestId` ya implementados. Falta añadir cabeceras de seguridad y mantener el aviso médico visible.
 - Los datos de centros, costos y coberturas son de demostración; no representan una red médica real.
 
 ### Autoría
@@ -253,7 +258,7 @@ VIACOPAGO is a full-stack application that turns a natural-language description 
 
 The user describes the case in the chat; the backend classifies the need with **Google Gemini**, validates that the specialty belongs to a controlled list, looks up costs and coverage in **Supabase PostgreSQL**, and applies a deterministic copay calculation. The frontend displays the response and compares the **Basic**, **Standard** and **Premium** plans.
 
-> **Status:** the frontend is deployed on Vercel. The backend requires its environment variables (`GEMINI_API_KEY`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`) for the analysis endpoint to work. If the hosted API returns `502`, check the backend configuration and logs.
+> **Status:** the frontend is deployed on Vercel. The backend requires its environment variables (`GEMINI_API_KEY`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`) for the analysis endpoint to work. If the hosted API returns `502` or `503`, check the backend configuration and logs using the `requestId` returned in the response.
 
 ### ⚠️ Medical notice
 
@@ -302,6 +307,7 @@ Express backend (Node.js) — Render or Vercel service
 - `frontend/lib/backendProxy.js` forwards requests to the backend using `BACKEND_API_URL`.
 - `GEMINI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` live **only** in `backend/.env`.
 - The frontend **does not** need Gemini or Supabase keys; it only needs `BACKEND_API_URL`.
+- The backend restricts CORS with `ALLOWED_ORIGINS` (falling back to local origins), applies rate limiting to `/analyze-symptom`, and returns a `requestId` in every response to correlate logs.
 - `vercel.json` supports deploying frontend and backend together on Vercel. You can also use the recommended setup: frontend on Vercel, backend on Render and database on Supabase.
 
 ### Quick start
@@ -381,8 +387,12 @@ npm run dev
 | `PORT` | `4000` | No | Express port |
 | `GEMINI_API_KEY` | `your_key` | Yes | Backend only |
 | `GEMINI_MODEL` | `gemini-2.5-flash` | No | Gemini model |
+| `GEMINI_TIMEOUT_MS` | `15000` | No | Gemini request timeout |
 | `SUPABASE_URL` | `https://your-project.supabase.co` | Yes | Project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | `your_service_role_key` | Yes | **Secret:** backend only |
+| `ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | No | CORS; local origins if omitted |
+| `RATE_LIMIT_WINDOW_MS` | `60000` | No | Rate limiting window |
+| `RATE_LIMIT_MAX_REQUESTS` | `20` | No | Max requests per IP and window |
 
 #### Frontend (`frontend/.env`)
 
@@ -390,7 +400,7 @@ npm run dev
 |---|---|---|---|
 | `BACKEND_API_URL` | `http://localhost:4000` | Yes | Internal backend URL; not a secret |
 
-> **Security:** the Supabase `service_role` key bypasses RLS. Keep it exclusively in the backend and rotate it if it is ever exposed. For production, restrict CORS to the frontend domain and add rate limiting and security headers.
+> **Security:** the Supabase `service_role` key bypasses RLS. Keep it exclusively in the backend and rotate it if it is ever exposed. CORS is restricted with `ALLOWED_ORIGINS`, `/analyze-symptom` has rate limiting, and logs include a `requestId`. If you deploy multiple instances, use a shared store (for example Redis) so the limit is global.
 
 ### Endpoints
 
@@ -469,7 +479,7 @@ The repository includes `vercel.json` with `experimentalServices` for frontend a
 - **There is no authentication** or user management; this is an orientation demo.
 - The `/estimate-copay` endpoint uses mock data and is legacy; the main flow is `/analyze-symptom`.
 - The Prisma schema is not used by the active flow; the source of truth is `supabase/schema.sql`.
-- For production: restrict CORS, add rate limiting, input validation, security headers, structured logs and a visible medical notice.
+- CORS restricted by `ALLOWED_ORIGINS`, rate limiting on `/analyze-symptom`, input validation, a Gemini timeout and structured logs with `requestId` are implemented. Security headers and keeping the medical notice visible are still pending.
 - Facility, cost and coverage data are for demonstration only; they do not represent a real medical network.
 
 ### Authorship

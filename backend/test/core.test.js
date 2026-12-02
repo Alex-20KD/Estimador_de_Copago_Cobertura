@@ -1,6 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { normalizeSpecialty, allowedSpecialties } = require("../src/services/aiService");
+const {
+  generateMedicalAssistantReply,
+  normalizeSpecialty,
+  allowedSpecialties
+} = require("../src/services/aiService");
 const { calculateCopays, clampPercentage } = require("../src/services/copayCalculator");
 
 test("normaliza tildes y mayúsculas de especialidades", () => {
@@ -29,4 +33,22 @@ test("limita coberturas fuera del rango permitido", () => {
     estandar: "0.00",
     premium: "0.00"
   });
+});
+
+test("reporta un error tipado cuando falta GEMINI_API_KEY", async () => {
+  const previousKey = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+
+  try {
+    await assert.rejects(
+      () => generateMedicalAssistantReply("Me duele la cabeza"),
+      (error) => error.code === "AI_NOT_CONFIGURED"
+    );
+  } finally {
+    if (previousKey === undefined) {
+      delete process.env.GEMINI_API_KEY;
+    } else {
+      process.env.GEMINI_API_KEY = previousKey;
+    }
+  }
 });
